@@ -37,7 +37,16 @@ class MigrationClient {
 		// silently skipped. See https://github.com/10up/convert-to-blocks/issues/217
 		editor.savePost().then(() => {
 			if (select('core/editor').didPostSaveRequestFail()) {
-				// Leave the run halted on this post rather than skip it.
+				// Halt the batch on this post and surface why, rather than
+				// silently skipping it, so the operator can fix the error and
+				// re-run the migration.
+				dispatch('core/notices').createErrorNotice(
+					wp.i18n.__(
+						'Convert to Blocks could not save this post, so the batch migration stopped here. Resolve the error and re-run the migration.',
+						'convert-to-blocks'
+					),
+					{ id: 'convert-to-blocks-save-failed', isDismissible: true }
+				);
 				return;
 			}
 

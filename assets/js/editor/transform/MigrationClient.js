@@ -26,28 +26,25 @@ class MigrationClient {
 
 		this.saved = true;
 
-		const { dispatch, subscribe } = wp.data;
+		const { dispatch, select } = wp.data;
 		const editor = dispatch('core/editor');
 
-		subscribe(this.didSave.bind(this));
-		editor.savePost();
-	}
+		// savePost() resolves only after the REST save request completes, so
+		// awaiting it guarantees the converted content is persisted before we
+		// navigate to the next post. Advancing from a subscribe() callback (as
+		// this previously did) fired the moment saving *started*, so on large
+		// or slow sites the client navigated away mid-save and posts were
+		// silently skipped. See https://github.com/10up/convert-to-blocks/issues/217
+		editor.savePost().then(() => {
+			if (select('core/editor').didPostSaveRequestFail()) {
+				// Leave the run halted on this post rather than skip it.
+				return;
+			}
 
-	/**
-	 * On Post save, runs the next post migration.
-	 */
-	didSave() {
-		const { select } = wp.data;
-		const isSavingPost = select('core/editor').isSavingPost();
-		const isAutosavingPost = select('core/editor').isAutosavingPost();
-
-		if (isAutosavingPost && !isSavingPost) {
-			return;
-		}
-
-		if (this.hasNext()) {
-			this.next();
-		}
+			if (this.hasNext()) {
+				this.next();
+			}
+		});
 	}
 
 	/**
